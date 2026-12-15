@@ -85,9 +85,12 @@ export const signup = asyncHandler(async (req, res) => {
   });
 });
 
+
 export const verifyEmail = asyncHandler(async (req, res) => {
   const token = String(req.query.token || '').trim();
-  const email = req.query.email ? String(req.query.email).trim().toLowerCase() : null;
+  const email = req.query.email
+    ? String(req.query.email).trim().toLowerCase()
+    : null;
 
   if (!token) {
     throw new ApiError(400, 'Verification token is required');
@@ -97,24 +100,44 @@ export const verifyEmail = asyncHandler(async (req, res) => {
     verificationTokenHash: hashToken(token),
     verificationTokenExpiry: { $gt: new Date() },
   };
+
   if (email) {
     query.email = email;
   }
 
   const user = await User.findOne(query);
+
   if (!user) {
-    throw new ApiError(400, 'Verification link is invalid or has expired');
+    // Check whether this account was already verified.
+    if (email) {
+      const existingUser = await User.findOne({ email });
+
+      if (existingUser?.isEmailVerified === true) {
+        return res.status(200).json({
+          message: 'Your email is already verified. You can log in.',
+          alreadyVerified: true,
+        });
+      }
+    }
+
+    throw new ApiError(
+      400,
+      'Verification link is invalid or has expired. Please request a new link.'
+    );
   }
 
   user.isEmailVerified = true;
   user.verificationTokenHash = null;
   user.verificationTokenExpiry = null;
+
   await user.save();
 
-  res.status(200).json({
+  return res.status(200).json({
     message: 'Email verified successfully. You can now log in to Optim.',
+    alreadyVerified: false,
   });
 });
+
 
 export const resendVerification = asyncHandler(async (req, res) => {
   const normalizedEmail = String(req.body.email || '').trim().toLowerCase();
@@ -153,40 +176,64 @@ export const resendVerification = asyncHandler(async (req, res) => {
   });
 });
 
+
 export const login = asyncHandler(async (req, res) => {
-  const normalizedEmail = String(req.body.email || '').trim().toLowerCase();
+  const normalizedEmail = String(req.body.email || '')
+    .trim()
+    .toLowerCase();
+
   const password = String(req.body.password || '');
 
   if (!normalizedEmail || !password) {
     throw new ApiError(400, 'Email and password are required');
   }
 
-  const user = await User.findOne({ email: normalizedEmail });
+  const user = await User.findOne({
+    email: normalizedEmail,
+  });
+
   if (!user) {
     throw new ApiError(401, 'Invalid email or password');
   }
 
-  const isMatch = await bcrypt.compare(password, user.passwordHash);
+  const isMatch = await bcrypt.compare(
+    password,
+    user.passwordHash
+  );
+
   if (!isMatch) {
     throw new ApiError(401, 'Invalid email or password');
   }
 
-  if (!user.isEmailVerified) {
+  // IMPORTANT: Reject unverified users BEFORE creating JWT.
+  if (user.isEmailVerified !== true) {
+    res.clearCookie(AUTH_COOKIE_NAME, {
+      ...getCookieOptions(),
+      maxAge: undefined,
+    });
+
     throw new ApiError(
       403,
-      'Your email is not verified yet. Please check your inbox for the verification link.',
+      'Your email is not verified yet. Please check your inbox.',
       'EMAIL_NOT_VERIFIED'
     );
   }
 
+  // Only verified users reach this point.
   const token = signAuthToken(user._id);
-  res.cookie(AUTH_COOKIE_NAME, token, getCookieOptions());
+
+  res.cookie(
+    AUTH_COOKIE_NAME,
+    token,
+    getCookieOptions()
+  );
 
   res.status(200).json({
     message: 'Login successful',
     user: sanitizeUser(user),
   });
 });
+
 
 export const forgotPassword = asyncHandler(async (req, res) => {
   const normalizedEmail = String(req.body.email || '').trim().toLowerCase();
