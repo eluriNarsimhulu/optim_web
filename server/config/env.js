@@ -45,4 +45,8 @@ export const env = {
     senderEmail:
       process.env.GMAIL_SENDER_EMAIL || '',
   },
+
+  googleSignIn: {
+    clientId: process.env.GOOGLE_SIGNIN_CLIENT_ID || '',
+  },
 };

@@ -3,10 +3,12 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Mail, Lock, Eye, EyeOff, AlertCircle, Send } from 'lucide-react';
 import { AuthLayout } from '../../layouts/AuthLayout';
 import { Button } from '../../components/Button';
+import { GoogleSignInButton } from '../../components/GoogleSignInButton';
 import { authService } from '../../services/authService';
 import { useAuth } from './AuthContext';
 import { useToast } from '../../components/Toast';
 import { extractErrorMessage } from '../../utils/formatters';
+import type { User } from '../../types';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -63,6 +65,19 @@ export function LoginPage() {
     } finally {
       setResending(false);
     }
+  };
+
+  const handleGoogleSuccess = (loggedInUser: User) => {
+    setError('');
+    setNeedsVerification(false);
+    setUser(loggedInUser);
+    showToast(`Welcome, ${loggedInUser.name}`);
+    navigate(from, { replace: true });
+  };
+
+  const handleGoogleError = (message: string) => {
+    setNeedsVerification(false);
+    setError(message);
   };
 
   return (
@@ -142,6 +157,20 @@ export function LoginPage() {
         <Button type="submit" className="w-full" size="lg" isLoading={isLoading}>
           Sign In
         </Button>
+
+        <div className="relative flex items-center py-1">
+          <div className="flex-grow border-t border-slate-200" />
+          <span className="mx-3 shrink-0 text-xs font-semibold uppercase tracking-wider text-slate-400">
+            or
+          </span>
+          <div className="flex-grow border-t border-slate-200" />
+        </div>
+
+        <GoogleSignInButton
+          onSuccess={handleGoogleSuccess}
+          onError={handleGoogleError}
+          disabled={isLoading}
+        />
 
         <p className="pt-2 text-center text-sm text-slate-600">
           Don&apos;t have an account?{' '}

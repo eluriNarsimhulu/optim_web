@@ -35,7 +35,7 @@ export const requireAuth = asyncHandler(async (req, res, next) => {
 
   const decoded = jwt.verify(token, env.jwtSecret);
   const user = await User.findById(decoded.sub).select(
-    '_id name email isEmailVerified createdAt updatedAt'
+    '_id name email isEmailVerified profilePicture googleId createdAt updatedAt'
   );
 
   if (!user) {

@@ -3,6 +3,8 @@ export interface User {
   name: string;
   email: string;
   isEmailVerified: boolean;
+  profilePicture?: string;
+  hasGoogleLinked?: boolean;
   createdAt: string;
 }
 

@@ -12,12 +12,14 @@ function hashToken(rawToken) {
   return crypto.createHash('sha256').update(rawToken).digest('hex');
 }
 
-function sanitizeUser(user) {
+export function sanitizeUser(user) {
   return {
     id: user._id,
     name: user.name,
     email: user.email,
     isEmailVerified: user.isEmailVerified,
+    profilePicture: user.profilePicture || '',
+    hasGoogleLinked: Boolean(user.googleId),
     createdAt: user.createdAt,
   };
 }
@@ -194,6 +196,13 @@ export const login = asyncHandler(async (req, res) => {
 
   if (!user) {
     throw new ApiError(401, 'Invalid email or password');
+  }
+
+  if (!user.passwordHash) {
+    throw new ApiError(
+      401,
+      'This account uses Google Sign-In. Please continue with Google or reset your password to set one.'
+    );
   }
 
   const isMatch = await bcrypt.compare(

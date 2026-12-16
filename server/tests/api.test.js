@@ -10,10 +10,12 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 process.env.NODE_ENV = 'test';
 
 const { createApp } = await import('../app.js');
+const { env } = await import('../config/env.js');
 const { User } = await import('../models/User.js');
 const { Patient } = await import('../models/Patient.js');
 const { Analysis } = await import('../models/Analysis.js');
 const { deleteUploadedFile } = await import('../services/imageStorageService.js');
+const { setGoogleTokenVerifier } = await import('../controllers/googleAuthController.js');
 
 let mongoServer;
 let app;
@@ -306,6 +308,153 @@ describe('Optim Backend API', () => {
     const ehrRes = await docA.get(`/api/patients/${patientId}/analyses`);
     assert.equal(ehrRes.status, 200);
     assert.equal(ehrRes.body.analyses.length, 1);
+  });
+
+  it('handles Google Sign-In signup, repeat login, account linking, invalid tokens, and logout', async () => {
+    const previousClientId = env.googleSignIn.clientId;
+    env.googleSignIn.clientId = 'test-google-web-client-id.apps.googleusercontent.com';
+
+    try {
+      const tokenPayloads = new Map([
+        [
+          'valid-new-google-token',
+          {
+            sub: 'google-uid-1001',
+            email: 'newdoc@gmail.com',
+            email_verified: true,
+            name: 'Dr. Google New',
+            picture: 'https://lh3.googleusercontent.com/avatar1.png',
+            iss: 'https://accounts.google.com',
+          },
+        ],
+        [
+          'unverified-google-email-token',
+          {
+            sub: 'google-uid-1002',
+            email: 'unverified@gmail.com',
+            email_verified: false,
+            name: 'Unverified User',
+            iss: 'accounts.google.com',
+          },
+        ],
+        [
+          'wrong-issuer-token',
+          {
+            sub: 'google-uid-1003',
+            email: 'badiss@gmail.com',
+            email_verified: true,
+            name: 'Bad Issuer',
+            iss: 'https://evil.example.com',
+          },
+        ],
+        [
+          'link-existing-verified-token',
+          {
+            sub: 'google-uid-2001',
+            email: 'linked@optim.test',
+            email_verified: true,
+            name: 'Dr. Linked',
+            picture: 'https://lh3.googleusercontent.com/linked.png',
+            iss: 'https://accounts.google.com',
+          },
+        ],
+      ]);
+
+      setGoogleTokenVerifier(async (idToken) => {
+        if (!tokenPayloads.has(idToken)) {
+          throw new Error('Wrong number of segments in token');
+        }
+        return tokenPayloads.get(idToken);
+      });
+
+      const agent = request.agent(app);
+
+      // 1. Missing token -> 400
+      const missingRes = await agent.post('/api/auth/google').send({});
+      assert.equal(missingRes.status, 400);
+
+      // 2. Invalid/malformed token -> 401
+      const invalidRes = await agent.post('/api/auth/google').send({
+        credential: 'invalid.token.value',
+      });
+      assert.equal(invalidRes.status, 401);
+
+      // 3. Wrong issuer -> 401
+      const badIssRes = await agent.post('/api/auth/google').send({
+        credential: 'wrong-issuer-token',
+      });
+      assert.equal(badIssRes.status, 401);
+
+      // 4. Unverified Google email -> 403
+      const unverifiedRes = await agent.post('/api/auth/google').send({
+        credential: 'unverified-google-email-token',
+      });
+      assert.equal(unverifiedRes.status, 403);
+
+      // 5. First-time Google signup creates verified user & sets HttpOnly JWT cookie
+      const firstGoogleLogin = await agent.post('/api/auth/google').send({
+        credential: 'valid-new-google-token',
+      });
+      assert.equal(firstGoogleLogin.status, 200);
+      assert.equal(firstGoogleLogin.body.user.email, 'newdoc@gmail.com');
+      assert.equal(firstGoogleLogin.body.user.isEmailVerified, true);
+      assert.equal(firstGoogleLogin.body.user.hasGoogleLinked, true);
+      const cookieHeader = firstGoogleLogin.headers['set-cookie']?.join(';') || '';
+      assert.match(cookieHeader, /optim_token=/);
+      assert.match(cookieHeader, /HttpOnly/i);
+
+      // 6. Protected routes work after Google login
+      const meRes = await agent.get('/api/auth/me');
+      assert.equal(meRes.status, 200);
+      assert.equal(meRes.body.user.email, 'newdoc@gmail.com');
+
+      const patientsRes = await agent.get('/api/patients');
+      assert.equal(patientsRes.status, 200);
+
+      // 7. Password login on Google-only account returns clean 401 (does not crash)
+      const pwAttempt = await request(app).post('/api/auth/login').send({
+        email: 'newdoc@gmail.com',
+        password: 'somepassword',
+      });
+      assert.equal(pwAttempt.status, 401);
+
+      // 8. Logout clears session & blocks protected routes
+      const logoutRes = await agent.post('/api/auth/logout');
+      assert.equal(logoutRes.status, 200);
+      const afterLogout = await agent.get('/api/auth/me');
+      assert.equal(afterLogout.status, 401);
+
+      // 9. Repeat Google login with existing Google account logs in without duplicate user
+      const repeatLogin = await agent.post('/api/auth/google').send({
+        credential: 'valid-new-google-token',
+      });
+      assert.equal(repeatLogin.status, 200);
+      const countGoogleUser = await User.countDocuments({ email: 'newdoc@gmail.com' });
+      assert.equal(countGoogleUser, 1);
+
+      // 10. Link Google to an existing verified email/password account
+      const { user: pwUser } = await createVerifiedDoctor('linked@optim.test', 'Dr. Linked');
+      const linkAgent = request.agent(app);
+      const linkRes = await linkAgent.post('/api/auth/google').send({
+        credential: 'link-existing-verified-token',
+      });
+      assert.equal(linkRes.status, 200);
+      assert.equal(linkRes.body.user.id, pwUser.id);
+      assert.equal(linkRes.body.user.hasGoogleLinked, true);
+
+      const linkedCount = await User.countDocuments({ email: 'linked@optim.test' });
+      assert.equal(linkedCount, 1);
+
+      // Original password login still works after Google linking
+      const pwStillWorks = await request(app).post('/api/auth/login').send({
+        email: 'linked@optim.test',
+        password: 'password123',
+      });
+      assert.equal(pwStillWorks.status, 200);
+    } finally {
+      setGoogleTokenVerifier(null);
+      env.googleSignIn.clientId = previousClientId;
+    }
   });
 });
 

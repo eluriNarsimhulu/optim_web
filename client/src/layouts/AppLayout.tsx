@@ -53,6 +53,7 @@ export function AppLayout() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [avatarError, setAvatarError] = useState(false);
 
   const pageTitle = getPageTitle(location.pathname);
   const initials =
@@ -264,9 +265,19 @@ export function AppLayout() {
                 }}
                 className="flex items-center gap-2.5 rounded-xl border border-slate-200/80 bg-white py-1.5 pl-1.5 pr-3 hover:bg-slate-50"
               >
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-blue-600 to-teal-600 text-xs font-bold text-white">
-                  {initials}
-                </div>
+                {user?.profilePicture && !avatarError ? (
+                  <img
+                    src={user.profilePicture}
+                    alt={user.name}
+                    onError={() => setAvatarError(true)}
+                    className="h-8 w-8 rounded-lg object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-blue-600 to-teal-600 text-xs font-bold text-white">
+                    {initials}
+                  </div>
+                )}
                 <div className="hidden text-left sm:block">
                   <p className="max-w-[140px] truncate text-xs font-semibold text-slate-800">
                     {user?.name || 'Clinician'}

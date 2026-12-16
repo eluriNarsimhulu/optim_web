@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   User as UserIcon,
   Mail,
@@ -12,11 +12,16 @@ import {
 } from 'lucide-react';
 import { AuthLayout } from '../../layouts/AuthLayout';
 import { Button } from '../../components/Button';
+import { GoogleSignInButton } from '../../components/GoogleSignInButton';
 import { authService } from '../../services/authService';
+import { useAuth } from './AuthContext';
 import { useToast } from '../../components/Toast';
 import { extractErrorMessage } from '../../utils/formatters';
+import type { User } from '../../types';
 
 export function SignupPage() {
+  const navigate = useNavigate();
+  const { setUser } = useAuth();
   const { showToast } = useToast();
 
   const [name, setName] = useState('');
@@ -204,6 +209,25 @@ export function SignupPage() {
         <Button type="submit" className="w-full" size="lg" isLoading={isLoading}>
           Create Account
         </Button>
+
+        <div className="relative flex items-center py-1">
+          <div className="flex-grow border-t border-slate-200" />
+          <span className="mx-3 shrink-0 text-xs font-semibold uppercase tracking-wider text-slate-400">
+            or
+          </span>
+          <div className="flex-grow border-t border-slate-200" />
+        </div>
+
+        <GoogleSignInButton
+          onSuccess={(loggedInUser: User) => {
+            setError('');
+            setUser(loggedInUser);
+            showToast(`Welcome, ${loggedInUser.name}`);
+            navigate('/dashboard', { replace: true });
+          }}
+          onError={(message: string) => setError(message)}
+          disabled={isLoading}
+        />
 
         <p className="pt-2 text-center text-sm text-slate-600">
           Already verified?{' '}

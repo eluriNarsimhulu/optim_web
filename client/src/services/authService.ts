@@ -23,6 +23,14 @@ export const authService = {
     return data;
   },
 
+  async googleLogin(credential: string) {
+    const { data } = await api.post<{ message: string; user: User }>(
+      '/auth/google',
+      { credential }
+    );
+    return data;
+  },
+
   async verifyEmail(token: string, email?: string | null) {
     const params = new URLSearchParams({ token });
     if (email) params.set('email', email);

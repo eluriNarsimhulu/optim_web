@@ -18,7 +18,16 @@ const userSchema = new mongoose.Schema(
     },
     passwordHash: {
       type: String,
-      required: true,
+      required: false,
+      default: null,
+    },
+    googleId: {
+      type: String,
+      default: undefined,
+    },
+    profilePicture: {
+      type: String,
+      default: '',
     },
     isEmailVerified: {
       type: Boolean,
@@ -43,5 +52,7 @@ const userSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+userSchema.index({ googleId: 1 }, { unique: true, sparse: true });
 
 export const User = mongoose.model('User', userSchema);

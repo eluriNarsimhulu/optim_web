@@ -9,6 +9,8 @@ import {
 import { AppLayout } from '../layouts/AppLayout';
 import { ToastProvider } from '../components/Toast';
 import { GlaucomaAnalysisPage } from '../features/analysis/GlaucomaAnalysisPage';
+import { LoginPage } from '../features/auth/LoginPage';
+import { SignupPage } from '../features/auth/SignupPage';
 import * as aiService from '../services/aiService';
 
 vi.mock('../features/auth/AuthContext', () => ({
@@ -104,6 +106,34 @@ describe('Optim Frontend', () => {
       expect(screen.getByText(/Staging service timeout/i)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /retry advanced staging/i })).toBeInTheDocument();
     });
+  });
+
+  it('renders Continue with Google on Login and Signup pages while preserving existing fields', () => {
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <ToastProvider>
+          <LoginPage />
+        </ToastProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByPlaceholderText('doctor@hospital.org')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Enter your password')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^sign in$/i })).toBeInTheDocument();
+    expect(screen.getByText(/continue with google/i)).toBeInTheDocument();
+    expect(screen.getByText(/forgot password\?/i)).toBeInTheDocument();
+
+    render(
+      <MemoryRouter initialEntries={['/signup']}>
+        <ToastProvider>
+          <SignupPage />
+        </ToastProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByPlaceholderText('Dr. Sarah Nair')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /create account/i })).toBeInTheDocument();
+    expect(screen.getAllByText(/continue with google/i).length).toBeGreaterThanOrEqual(2);
   });
 });
 

@@ -91,6 +91,10 @@ function buildRawEmail({ to, subject, html, text }) {
 }
 
 async function sendEmail({ to, subject, html, text }) {
+  if (process.env.NODE_ENV === 'test') {
+    return { id: 'test-message-id' };
+  }
+
   try {
     const gmail = getGmailClient();
 
