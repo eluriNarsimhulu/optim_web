@@ -11,6 +11,7 @@ process.env.NODE_ENV = 'test';
 
 const { createApp } = await import('../app.js');
 const { env } = await import('../config/env.js');
+const { connectDB } = await import('../config/db.js');
 const { User } = await import('../models/User.js');
 const { Patient } = await import('../models/Patient.js');
 const { Analysis } = await import('../models/Analysis.js');
@@ -455,6 +456,22 @@ describe('Optim Backend API', () => {
       setGoogleTokenVerifier(null);
       env.googleSignIn.clientId = previousClientId;
     }
+  });
+
+  it('exports Vercel serverless handler and caches MongoDB connection', async () => {
+    const { default: vercelHandler } = await import('../index.js');
+    assert.equal(typeof vercelHandler, 'function');
+
+    const conn1 = await connectDB(mongoServer.getUri());
+    const conn2 = await connectDB(mongoServer.getUri());
+    assert.equal(conn1, conn2);
+
+    const healthRes = await request(vercelHandler).get('/api/health');
+    assert.equal(healthRes.status, 200);
+    assert.equal(healthRes.body.status, 'ok');
+
+    const unauthRes = await request(vercelHandler).get('/api/patients');
+    assert.equal(unauthRes.status, 401);
   });
 });
 

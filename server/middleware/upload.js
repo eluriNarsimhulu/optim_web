@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import multer from 'multer';
 import { fileURLToPath } from 'url';
@@ -8,7 +9,11 @@ import { ApiError } from './errorHandler.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-export const UPLOADS_ROOT = path.resolve(__dirname, '..', 'uploads');
+// Vercel serverless deployment directories are read-only; fall back to /tmp so
+// module initialization never crashes with EROFS on cold start.
+export const UPLOADS_ROOT = process.env.VERCEL
+  ? path.join(os.tmpdir(), 'optim-uploads')
+  : path.resolve(__dirname, '..', 'uploads');
 export const ORIGINALS_DIR = path.join(UPLOADS_ROOT, 'originals');
 export const OVERLAYS_DIR = path.join(UPLOADS_ROOT, 'overlays');
 
@@ -60,4 +65,3 @@ export const uploadFundusImage = multer({
   fileFilter,
   limits: { fileSize: 15 * 1024 * 1024 },
 });
-
