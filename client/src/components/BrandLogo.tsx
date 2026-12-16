@@ -1,4 +1,4 @@
-import { Eye } from 'lucide-react';
+import optimLogo from '../assets/optim_logo.png';
 
 interface BrandLogoProps {
   compact?: boolean;
@@ -7,35 +7,18 @@ interface BrandLogoProps {
 
 export function BrandLogo({ compact = false, light = false }: BrandLogoProps) {
   return (
-    <div className="flex items-center gap-2.5 select-none">
-      <div
-        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-          light
-            ? 'bg-white/15 text-white ring-1 ring-white/25'
-            : 'bg-gradient-to-br from-blue-600 to-teal-600 text-white shadow-sm'
-        }`}
-      >
-        <Eye className="h-5 w-5" />
-      </div>
-      {!compact && (
-        <div className="leading-tight">
-          <span
-            className={`block font-display text-lg font-bold tracking-tight ${
-              light ? 'text-white' : 'text-slate-900'
-            }`}
-          >
-            Optim
-          </span>
-          <span
-            className={`block text-[11px] font-medium ${
-              light ? 'text-blue-100' : 'text-slate-500'
-            }`}
-          >
-            Glaucoma Screening AI
-          </span>
-        </div>
-      )}
+    <div className="inline-flex items-center select-none">
+      <img
+        src={optimLogo}
+        alt="Optim"
+        className={
+          compact
+            ? 'h-8 w-auto max-w-[60px] object-contain'
+            : light
+              ? 'h-14 w-auto object-contain'
+              : 'h-11 w-auto object-contain'
+        }
+      />
     </div>
   );
 }
-
