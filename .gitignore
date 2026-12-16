@@ -24,29 +24,3 @@ npm-debug.log*
 # OS
 .DS_Store
 
-
-# Flutter / Dart
-.dart_tool/
-.packages
-.pub-cache/
-build/
-.flutter-plugins
-.flutter-plugins-dependencies
-.metadata
-
-# IDE
-.idea/
-.vscode/
-
-# Environment variables and secrets
-.env
-.env.*
-!.env.example
-
-# Android / iOS generated files
-android/.gradle/
-ios/Flutter/.last_build_id
-
-# OS files
-.DS_Store
-Thumbs.db
