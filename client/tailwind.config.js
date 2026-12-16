@@ -8,6 +8,10 @@ export default {
         display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
       },
       colors: {
+        // Optim palette: navy text and surfaces, clear blue actions, cyan accent
+        slate: { 50: '#f8fafc', 500: '#64748b', 800: '#172b4d', 900: '#102a43' },
+        blue: { 600: '#2563eb', 700: '#1d4ed8', 950: '#0b1f33' },
+        teal: { 50: '#ecfeff', 100: '#cffafe', 200: '#a5f3fc', 300: '#67e8f9', 400: '#22d3ee', 500: '#06b6d4', 600: '#0891b2', 700: '#0e7490' },
         brand: {
           50: '#eff6ff',
           100: '#dbeafe',
@@ -31,4 +35,3 @@ export default {
   },
   plugins: [],
 };
-

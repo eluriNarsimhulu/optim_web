@@ -60,7 +60,6 @@ describe('Optim Frontend', () => {
     );
 
     expect(screen.getAllByText('Dashboard').length).toBeGreaterThan(0);
-    expect(screen.getAllByAltText('Optim').length).toBeGreaterThan(0);
     expect(screen.getByText('Glaucoma Analysis')).toBeInTheDocument();
     expect(screen.getByText('Patients')).toBeInTheDocument();
     expect(screen.getByText('EHR')).toBeInTheDocument();

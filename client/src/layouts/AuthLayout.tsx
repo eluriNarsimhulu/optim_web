@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { ShieldCheck, Activity, FileText } from 'lucide-react';
 import { BrandLogo } from '../components/BrandLogo';
+import { VideoBackground } from '../components/VideoBackground';
 
 interface AuthLayoutProps {
   title: string;
@@ -10,9 +11,11 @@ interface AuthLayoutProps {
 
 export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
   return (
-    <div className="flex min-h-screen bg-slate-50">
+    <div className="relative flex min-h-screen">
+      <VideoBackground />
+
       {/* Left clinical showcase panel */}
-      <div className="hidden lg:flex lg:w-5/12 xl:w-1/2 flex-col justify-between bg-gradient-to-br from-slate-900 via-blue-950 to-teal-950 p-12 text-white">
+      <div className="hidden lg:flex lg:w-1/2 relative z-10 flex-col justify-between gap-8 p-12 text-white">
         <BrandLogo light />
 
         <div className="max-w-md space-y-6">
@@ -23,7 +26,7 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
           <h1 className="font-display text-3xl font-bold leading-tight text-white">
             Precision Glaucoma Screening &amp; Longitudinal CDR Tracking
           </h1>
-          <p className="text-sm leading-relaxed text-slate-300">
+          <p className="text-sm leading-relaxed text-slate-100">
             Upload retinal fundus images to run optic disc &amp; cup segmentation, binary
             glaucoma classification, and advanced staging—integrated directly with patient
             Electronic Health Records.
@@ -51,23 +54,23 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
           </div>
         </div>
 
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-slate-200">
           Optim is a clinical decision support tool and does not replace professional medical
           diagnosis.
         </p>
       </div>
 
       {/* Right form panel */}
-      <div className="flex flex-1 flex-col justify-center px-6 py-12 sm:px-12 lg:px-16">
+      <div className="relative z-10 flex flex-1 flex-col justify-center px-4 py-8 sm:px-12 lg:px-16">
         <div className="mx-auto w-full max-w-md">
-          <div className="mb-8 lg:hidden">
-            <BrandLogo />
+          <div className="mb-6 flex justify-center lg:hidden">
+            <BrandLogo light />
           </div>
-          <div className="mb-6">
-            <h2 className="font-display text-2xl font-bold text-slate-900">{title}</h2>
-            <p className="mt-1.5 text-sm text-slate-500">{subtitle}</p>
-          </div>
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-7 shadow-card">
+          <div className="auth-glass rounded-3xl border border-white/15 bg-slate-900/55 p-6 shadow-2xl backdrop-blur-xl sm:p-8">
+            <div className="mb-6">
+              <h2 className="font-display text-2xl font-bold text-slate-900">{title}</h2>
+              <p className="mt-1.5 text-sm text-slate-500">{subtitle}</p>
+            </div>
             {children}
           </div>
         </div>
@@ -75,4 +78,3 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
     </div>
   );
 }
-

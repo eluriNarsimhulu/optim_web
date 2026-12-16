@@ -7,7 +7,10 @@
     @apply bg-slate-50 text-slate-900 font-sans antialiased;
   }
 
-  h1, h2, h3, h4 {
+  h1,
+  h2,
+  h3,
+  h4 {
     @apply font-display tracking-tight;
   }
 }
@@ -18,3 +21,93 @@
   }
 }
 
+
+/* Page polish shared by every screen */
+@layer base {
+  :focus-visible {
+    outline: 2px solid #06b6d4;
+    outline-offset: 2px;
+  }
+}
+
+main>* {
+  animation: page-in 0.35s ease-out both;
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* Sign-in forms on frosted glass over the video */
+.auth-glass :is(h2, label, .text-slate-900, .text-slate-700) {
+  color: #fff;
+}
+
+.auth-glass :is(p, .text-slate-600, .text-slate-500) {
+  color: #dbe4ee;
+}
+
+.auth-glass .text-slate-400 {
+  color: #b6c2d1;
+}
+
+.auth-glass :is(a, .text-blue-600, .text-blue-700, .text-teal-600) {
+  color: #67e8f9;
+}
+
+.auth-glass input:not([type='checkbox']) {
+  background-color: rgb(255 255 255 / 0.1);
+  border-color: rgb(255 255 255 / 0.25);
+  color: #fff;
+}
+
+.auth-glass input::placeholder {
+  color: #b6c2d1;
+}
+
+.auth-glass input:focus {
+  border-color: #67e8f9;
+}
+
+.auth-glass input:-webkit-autofill {
+  -webkit-text-fill-color: #fff;
+  transition: background-color 9999s;
+}
+
+/* Tinted message boxes keep dark text */
+.auth-glass :is(.bg-rose-50, .bg-emerald-50, .bg-teal-50) :is(p, span, .text-slate-900, .text-slate-700, .text-slate-600) {
+  color: #102a43;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .animate-spin {
+    animation: spin 1.5s linear infinite !important;
+  }
+}
+
+/* Signed-in pages: soft cyan light at the top, calmer tables */
+main {
+  background-image: radial-gradient(60rem 20rem at 100% 0, rgb(6 182 212 / 0.09), transparent);
+}
+
+main tbody tr {
+  transition: background-color 0.15s;
+}
+
+main :is(input, select, textarea):focus {
+  border-color: #06b6d4;
+}

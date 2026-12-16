@@ -77,7 +77,7 @@ export function AppLayout() {
   };
 
   const renderNavLinks = (isMobile = false) => (
-    <nav className="flex-1 space-y-1 px-3 py-4">
+    <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
       {NAV_ITEMS.map((item) => {
         const Icon = item.icon;
         return (
@@ -87,10 +87,9 @@ export function AppLayout() {
             onClick={() => isMobile && setMobileOpen(false)}
             title={collapsed && !isMobile ? item.label : undefined}
             className={({ isActive }) =>
-              `group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
-                isActive
-                  ? 'bg-blue-50 text-blue-700'
-                  : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900'
+              `group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${isActive
+                ? 'bg-blue-600 text-white'
+                : 'text-slate-300 hover:bg-white/10 hover:text-white'
               } ${collapsed && !isMobile ? 'justify-center px-2' : ''}`
             }
           >
@@ -106,21 +105,19 @@ export function AppLayout() {
     <div className="flex min-h-screen bg-slate-50">
       {/* Desktop collapsible sidebar */}
       <aside
-        className={`hidden md:flex flex-col border-r border-slate-200/80 bg-white transition-all duration-200 ${
-          collapsed ? 'w-20' : 'w-64'
-        }`}
+        className={`sticky top-0 hidden h-screen shrink-0 md:flex flex-col bg-slate-900 transition-all duration-200 ${collapsed ? 'w-20' : 'w-64'
+          }`}
       >
         <div
-          className={`flex h-16 items-center border-b border-slate-100 px-4 ${
-            collapsed ? 'justify-center' : 'justify-between'
-          }`}
+          className={`flex h-20 shrink-0 items-center border-b border-white/10 px-4 ${collapsed ? 'justify-center' : 'justify-between'
+            }`}
         >
           <BrandLogo compact={collapsed} />
           {!collapsed && (
             <button
               type="button"
               onClick={() => setCollapsed(true)}
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
               aria-label="Collapse sidebar"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -129,11 +126,11 @@ export function AppLayout() {
         </div>
 
         {collapsed && (
-          <div className="flex justify-center border-b border-slate-100 py-2">
+          <div className="flex justify-center border-b border-white/10 py-2">
             <button
               type="button"
               onClick={() => setCollapsed(false)}
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
               aria-label="Expand sidebar"
             >
               <ChevronRight className="h-4 w-4" />
@@ -143,17 +140,16 @@ export function AppLayout() {
 
         {renderNavLinks(false)}
 
-        <div className="border-t border-slate-100 p-3">
+        <div className="border-t border-white/10 p-3">
           <button
             type="button"
             onClick={() => setConfirmLogout(true)}
             title={collapsed ? 'Logout' : undefined}
-            className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-rose-600 transition-colors hover:bg-rose-50 ${
-              collapsed ? 'justify-center px-2' : ''
-            }`}
+            className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium border border-white/15 text-slate-200 transition-colors hover:border-rose-400/50 hover:bg-rose-500/15 hover:text-rose-200 ${collapsed ? 'justify-center px-2' : ''
+              }`}
           >
             <LogOut className="h-5 w-5 shrink-0" />
-            {!collapsed && <span>Logout</span>}
+            {!collapsed && <span>Log out</span>}
           </button>
         </div>
       </aside>
@@ -165,30 +161,30 @@ export function AppLayout() {
             className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative z-10 flex w-72 max-w-[85vw] flex-col bg-white shadow-elevated">
-            <div className="flex h-16 items-center justify-between border-b border-slate-100 px-4">
+          <aside className="relative z-10 flex w-72 max-w-[85vw] flex-col bg-slate-900 shadow-elevated">
+            <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
               <BrandLogo />
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+                className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10"
                 aria-label="Close navigation menu"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
             {renderNavLinks(true)}
-            <div className="border-t border-slate-100 p-3">
+            <div className="border-t border-white/10 p-3">
               <button
                 type="button"
                 onClick={() => {
                   setMobileOpen(false);
                   setConfirmLogout(true);
                 }}
-                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-rose-600 hover:bg-rose-50"
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium border border-white/15 text-slate-200 hover:bg-rose-500/15"
               >
                 <LogOut className="h-5 w-5 shrink-0" />
-                <span>Logout</span>
+                <span>Log out</span>
               </button>
             </div>
           </aside>
@@ -209,7 +205,7 @@ export function AppLayout() {
               <Menu className="h-5 w-5" />
             </button>
             <div className="md:hidden">
-              <BrandLogo compact />
+              <span className="rounded-lg bg-slate-900"><BrandLogo compact /></span>
             </div>
             <div className="hidden sm:block">
               <div className="flex items-center gap-2">
@@ -312,7 +308,7 @@ export function AppLayout() {
                       setDropdownOpen(false);
                       setConfirmLogout(true);
                     }}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium border border-white/15 text-slate-200 hover:bg-rose-500/15"
                   >
                     <LogOut className="h-4 w-4" />
                     Logout
@@ -343,4 +339,3 @@ export function AppLayout() {
     </div>
   );
 }
-
