@@ -13,6 +13,8 @@ import { GlaucomaAnalysisPage } from '../features/analysis/GlaucomaAnalysisPage'
 import { LoginPage } from '../features/auth/LoginPage';
 import { SignupPage } from '../features/auth/SignupPage';
 import * as aiService from '../services/aiService';
+import { authService } from '../services/authService';
+import { Button } from '../components/Button';
 
 vi.mock('../features/auth/AuthContext', () => ({
   useAuth: () => ({
@@ -148,6 +150,52 @@ describe('Optim Frontend', () => {
     expect(resolveMediaUrl('/uploads/originals/legacy.png')).toMatch(
       /^https?:\/\/.+\/uploads\/originals\/legacy\.png$/
     );
+  });
+
+  it('supports one-click Login as Demo User without autofilling credentials and fixes inverted button contrast', async () => {
+    const demoSpy = vi.spyOn(authService, 'demoLogin').mockResolvedValue({
+      message: 'Login successful',
+      user: {
+        id: 'demo1',
+        name: 'Optim Demo Clinician',
+        email: 'demo@optim.health',
+        isEmailVerified: true,
+        isDemo: true,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <ToastProvider>
+          <LoginPage />
+        </ToastProvider>
+      </MemoryRouter>
+    );
+
+    const emailInput = screen.getByPlaceholderText('doctor@hospital.org') as HTMLInputElement;
+    const passwordInput = screen.getByPlaceholderText('Enter your password') as HTMLInputElement;
+    expect(emailInput.value).toBe('');
+    expect(passwordInput.value).toBe('');
+
+    expect(screen.getByText('Explore Optim without creating an account.')).toBeInTheDocument();
+    expect(screen.getByText(/do not upload real patient information/i)).toBeInTheDocument();
+
+    const demoBtn = screen.getByRole('button', { name: /login as demo user/i });
+    fireEvent.click(demoBtn);
+
+    await waitFor(() => {
+      expect(demoSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(emailInput.value).toBe('');
+    expect(passwordInput.value).toBe('');
+
+    render(<Button variant="inverted">New Glaucoma Analysis</Button>);
+    const invertedBtn = screen.getByRole('button', { name: /new glaucoma analysis/i });
+    expect(invertedBtn.className).toContain('bg-white');
+    expect(invertedBtn.className).toContain('text-blue-700');
+    expect(invertedBtn.className).not.toContain('text-white');
+    expect(invertedBtn.className).not.toContain('bg-blue-600');
   });
 });
 

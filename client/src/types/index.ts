@@ -5,6 +5,7 @@ export interface User {
   isEmailVerified: boolean;
   profilePicture?: string;
   hasGoogleLinked?: boolean;
+  isDemo?: boolean;
   createdAt: string;
 }
 

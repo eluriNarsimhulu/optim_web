@@ -8,16 +8,16 @@ interface BrandLogoProps {
 
 export function BrandLogo({ compact = false, light = false }: BrandLogoProps) {
   return (
-    <div className="inline-flex select-none items-center self-start">
+    <div className="inline-flex select-none items-center">
       <img
         src={optimLogo}
         alt="Optim"
         className={
           compact
-            ? 'h-12 w-14 object-cover object-left' // eye mark only
+            ? 'h-10 w-12 object-cover object-left' // eye mark only
             : light
               ? 'h-20 w-auto lg:h-24'
-              : 'h-12 w-auto'
+              : 'h-11 w-auto'
         }
       />
     </div>

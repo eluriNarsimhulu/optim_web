@@ -109,7 +109,7 @@ export function AppLayout() {
           }`}
       >
         <div
-          className={`flex h-20 shrink-0 items-center border-b border-white/10 px-4 ${collapsed ? 'justify-center' : 'justify-between'
+          className={`flex h-[84px] shrink-0 items-center border-b border-white/10 px-4 pt-3 pb-2 ${collapsed ? 'justify-center' : 'justify-between'
             }`}
         >
           <BrandLogo compact={collapsed} />
@@ -158,11 +158,11 @@ export function AppLayout() {
       {mobileOpen && (
         <div className="fixed inset-0 z-40 flex md:hidden">
           <div
-            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
+            className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm"
             onClick={() => setMobileOpen(false)}
           />
           <aside className="relative z-10 flex w-72 max-w-[85vw] flex-col bg-slate-900 shadow-elevated">
-            <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
+            <div className="flex h-[72px] items-center justify-between border-b border-white/10 px-4 pt-2 pb-1">
               <BrandLogo />
               <button
                 type="button"
@@ -205,7 +205,9 @@ export function AppLayout() {
               <Menu className="h-5 w-5" />
             </button>
             <div className="md:hidden">
-              <span className="rounded-lg bg-slate-900"><BrandLogo compact /></span>
+              <span className="mt-0.5 inline-flex items-center rounded-xl bg-slate-900 px-2.5 py-1.5">
+                <BrandLogo compact />
+              </span>
             </div>
             <div className="hidden sm:block">
               <div className="flex items-center gap-2">
@@ -308,7 +310,7 @@ export function AppLayout() {
                       setDropdownOpen(false);
                       setConfirmLogout(true);
                     }}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium border border-white/15 text-slate-200 hover:bg-rose-500/15"
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 hover:text-rose-700"
                   >
                     <LogOut className="h-4 w-4" />
                     Logout
@@ -321,7 +323,19 @@ export function AppLayout() {
 
         {/* Page body */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8">
-          <div className="mx-auto max-w-7xl">
+          <div className="mx-auto max-w-7xl space-y-5">
+            {user?.isDemo && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-xs text-amber-900 shadow-sm">
+                <p>
+                  <span className="font-semibold">Shared Demo Account:</span> This public workspace
+                  is shared across visitors. Only use synthetic or anonymized data — do not upload
+                  real patient information.
+                </p>
+                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                  Demo Mode
+                </span>
+              </div>
+            )}
             <Outlet />
           </div>
         </main>

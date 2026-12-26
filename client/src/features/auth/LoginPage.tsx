@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Mail, Lock, Eye, EyeOff, AlertCircle, Send } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, AlertCircle, Send, Sparkles } from 'lucide-react';
 import { AuthLayout } from '../../layouts/AuthLayout';
 import { Button } from '../../components/Button';
 import { GoogleSignInButton } from '../../components/GoogleSignInButton';
@@ -20,6 +20,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
   const [error, setError] = useState('');
   const [needsVerification, setNeedsVerification] = useState(false);
   const [resending, setResending] = useState(false);
@@ -78,6 +79,23 @@ export function LoginPage() {
   const handleGoogleError = (message: string) => {
     setNeedsVerification(false);
     setError(message);
+  };
+
+  const handleDemoLogin = async () => {
+    if (isLoading || demoLoading) return;
+    setError('');
+    setNeedsVerification(false);
+    setDemoLoading(true);
+    try {
+      const data = await authService.demoLogin();
+      setUser(data.user);
+      showToast(`Signed in to Optim Demo (${data.user.name})`);
+      navigate(from, { replace: true });
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Unable to sign in with the demo account'));
+    } finally {
+      setDemoLoading(false);
+    }
   };
 
   return (
@@ -154,7 +172,13 @@ export function LoginPage() {
           </div>
         </div>
 
-        <Button type="submit" className="w-full" size="lg" isLoading={isLoading}>
+        <Button
+          type="submit"
+          className="w-full"
+          size="lg"
+          isLoading={isLoading}
+          disabled={demoLoading}
+        >
           Sign In
         </Button>
 
@@ -169,8 +193,30 @@ export function LoginPage() {
         <GoogleSignInButton
           onSuccess={handleGoogleSuccess}
           onError={handleGoogleError}
-          disabled={isLoading}
+          disabled={isLoading || demoLoading}
         />
+
+        <div className="space-y-2 pt-1">
+          <Button
+            type="button"
+            variant="teal"
+            size="lg"
+            className="w-full"
+            isLoading={demoLoading}
+            disabled={isLoading}
+            onClick={handleDemoLogin}
+            icon={<Sparkles className="h-4 w-4" />}
+          >
+            Login as Demo User
+          </Button>
+          <p className="text-center text-xs text-slate-500">
+            Explore Optim without creating an account.
+          </p>
+          <p className="text-center text-[11px] leading-relaxed text-slate-400">
+            Shared demo account — use anonymized or synthetic retinal images only; do not upload
+            real patient information.
+          </p>
+        </div>
 
         <p className="pt-2 text-center text-sm text-slate-600">
           Don&apos;t have an account?{' '}

@@ -503,7 +503,7 @@ export function GlaucomaAnalysisPage() {
                           onClick={() => setImageViewMode(mode.id)}
                           className={`rounded-lg px-2.5 py-1 transition-colors ${
                             imageViewMode === mode.id
-                              ? 'bg-white text-blue-700 shadow-xs'
+                              ? 'bg-white text-blue-700 shadow-sm'
                               : 'text-slate-600 hover:text-slate-900'
                           }`}
                         >

@@ -12,6 +12,12 @@ function hashToken(rawToken) {
   return crypto.createHash('sha256').update(rawToken).digest('hex');
 }
 
+export function isDemoAccountEmail(email) {
+  const demoEmail = env.demoUser?.email;
+  if (!demoEmail || !email) return false;
+  return String(email).trim().toLowerCase() === demoEmail;
+}
+
 export function sanitizeUser(user) {
   return {
     id: user._id,
@@ -20,6 +26,7 @@ export function sanitizeUser(user) {
     isEmailVerified: user.isEmailVerified,
     profilePicture: user.profilePicture || '',
     hasGoogleLinked: Boolean(user.googleId),
+    isDemo: isDemoAccountEmail(user.email),
     createdAt: user.createdAt,
   };
 }
@@ -179,17 +186,7 @@ export const resendVerification = asyncHandler(async (req, res) => {
 });
 
 
-export const login = asyncHandler(async (req, res) => {
-  const normalizedEmail = String(req.body.email || '')
-    .trim()
-    .toLowerCase();
-
-  const password = String(req.body.password || '');
-
-  if (!normalizedEmail || !password) {
-    throw new ApiError(400, 'Email and password are required');
-  }
-
+async function verifyPasswordCredentials({ normalizedEmail, password, res }) {
   const user = await User.findOne({
     email: normalizedEmail,
   });
@@ -205,10 +202,7 @@ export const login = asyncHandler(async (req, res) => {
     );
   }
 
-  const isMatch = await bcrypt.compare(
-    password,
-    user.passwordHash
-  );
+  const isMatch = await bcrypt.compare(password, user.passwordHash);
 
   if (!isMatch) {
     throw new ApiError(401, 'Invalid email or password');
@@ -228,14 +222,65 @@ export const login = asyncHandler(async (req, res) => {
     );
   }
 
+  return user;
+}
+
+export const login = asyncHandler(async (req, res) => {
+  const normalizedEmail = String(req.body.email || '')
+    .trim()
+    .toLowerCase();
+
+  const password = String(req.body.password || '');
+
+  if (!normalizedEmail || !password) {
+    throw new ApiError(400, 'Email and password are required');
+  }
+
+  const user = await verifyPasswordCredentials({
+    normalizedEmail,
+    password,
+    res,
+  });
+
   // Only verified users reach this point.
   const token = signAuthToken(user._id);
 
-  res.cookie(
-    AUTH_COOKIE_NAME,
-    token,
-    getCookieOptions()
-  );
+  res.cookie(AUTH_COOKIE_NAME, token, getCookieOptions());
+
+  res.status(200).json({
+    message: 'Login successful',
+    user: sanitizeUser(user),
+  });
+});
+
+export const demoLogin = asyncHandler(async (_req, res) => {
+  const demoEmail = env.demoUser?.email;
+  const demoPassword = env.demoUser?.password;
+
+  if (!demoEmail || !demoPassword) {
+    throw new ApiError(
+      503,
+      'Demo login is not configured on this server.',
+      'DEMO_NOT_CONFIGURED'
+    );
+  }
+
+  let user;
+  try {
+    user = await verifyPasswordCredentials({
+      normalizedEmail: demoEmail,
+      password: demoPassword,
+      res,
+    });
+  } catch (err) {
+    if (err instanceof ApiError && err.statusCode === 401) {
+      throw new ApiError(401, 'Demo account is currently unavailable.');
+    }
+    throw err;
+  }
+
+  const token = signAuthToken(user._id);
+  res.cookie(AUTH_COOKIE_NAME, token, getCookieOptions());
 
   res.status(200).json({
     message: 'Login successful',
@@ -248,6 +293,14 @@ export const forgotPassword = asyncHandler(async (req, res) => {
   const normalizedEmail = String(req.body.email || '').trim().toLowerCase();
   if (!EMAIL_REGEX.test(normalizedEmail)) {
     throw new ApiError(400, 'Please enter a valid email address');
+  }
+
+  if (isDemoAccountEmail(normalizedEmail)) {
+    throw new ApiError(
+      403,
+      'Password reset is disabled for the shared demo account.',
+      'DEMO_ACCOUNT_RESTRICTED'
+    );
   }
 
   const user = await User.findOne({ email: normalizedEmail });
@@ -297,6 +350,14 @@ export const resetPassword = asyncHandler(async (req, res) => {
   const user = await User.findOne(query);
   if (!user) {
     throw new ApiError(400, 'Password reset link is invalid or has expired');
+  }
+
+  if (isDemoAccountEmail(user.email)) {
+    throw new ApiError(
+      403,
+      'Password reset is disabled for the shared demo account.',
+      'DEMO_ACCOUNT_RESTRICTED'
+    );
   }
 
   user.passwordHash = await bcrypt.hash(password, 12);

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import bcrypt from 'bcryptjs';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
@@ -22,6 +23,7 @@ const {
   setCloudinaryClient,
 } = await import('../services/imageStorageService.js');
 const { setGoogleTokenVerifier } = await import('../controllers/googleAuthController.js');
+const { resetRateLimiters } = await import('../middleware/rateLimit.js');
 
 let mongoServer;
 let app;
@@ -148,6 +150,7 @@ function installMockCloudinary() {
 }
 
 beforeEach(async () => {
+  resetRateLimiters();
   installMockCloudinary();
   await Promise.all([
     User.deleteMany({}),
@@ -620,6 +623,112 @@ describe('Optim Backend API', () => {
 
     const unauthRes = await request(vercelHandler).get('/api/patients');
     assert.equal(unauthRes.status, 401);
+  });
+
+  it('supports rate-limited demo login, isolates doctor records, and blocks password/email/account mutations for demo user', async () => {
+    const previousDemoEmail = env.demoUser.email;
+    const previousDemoPassword = env.demoUser.password;
+    const demoEmail = 'demo.clinic@optim.test';
+    const demoPassword = 'DemoOnlySafeTestValue!9';
+
+    env.demoUser.email = demoEmail;
+    env.demoUser.password = demoPassword;
+
+    try {
+      // Missing demo account in DB is rejected without auto-creating a user
+      const missingRes = await request(app).post('/api/auth/demo-login');
+      assert.equal(missingRes.status, 401);
+      assert.equal(await User.countDocuments({ email: demoEmail }), 0);
+
+      // Seed the pre-verified demo user in DB (simulating existing MongoDB Atlas account)
+      const demoPasswordHash = await bcrypt.hash(demoPassword, 10);
+      const seededDemo = await User.create({
+        name: 'Optim Demo Clinician',
+        email: demoEmail,
+        passwordHash: demoPasswordHash,
+        isEmailVerified: true,
+      });
+
+      // Normal doctor creates a private patient record
+      const { agent: realDoctor } = await createVerifiedDoctor('real.doctor@optim.test', 'Dr. Real');
+      const privPatientRes = await realDoctor.post('/api/patients').send({
+        patientName: 'Confidential Patient',
+        age: 61,
+        gender: 'Male',
+      });
+      assert.equal(privPatientRes.status, 201);
+      const privPatientId = privPatientRes.body.patient._id;
+
+      // Demo login succeeds, returns same auth response & HttpOnly cookie, and never leaks password
+      const demoAgent = request.agent(app);
+      const demoRes = await demoAgent.post('/api/auth/demo-login');
+      assert.equal(demoRes.status, 200);
+      assert.equal(demoRes.body.message, 'Login successful');
+      assert.equal(demoRes.body.user.id, String(seededDemo._id));
+      assert.equal(demoRes.body.user.email, demoEmail);
+      assert.equal(demoRes.body.user.isDemo, true);
+      assert.equal(JSON.stringify(demoRes.body).includes(demoPassword), false);
+      assert.ok(
+        demoRes.headers['set-cookie']?.some((c) => c.startsWith('optim_token=') && c.includes('HttpOnly'))
+      );
+
+      // Does not create duplicate users
+      assert.equal(await User.countDocuments({ email: demoEmail }), 1);
+
+      // Authenticated demo session works and isolates away other doctors' patients
+      const meRes = await demoAgent.get('/api/auth/me');
+      assert.equal(meRes.status, 200);
+      assert.equal(meRes.body.user.isDemo, true);
+
+      const isolatedList = await demoAgent.get('/api/patients');
+      assert.equal(isolatedList.status, 200);
+      assert.equal(isolatedList.body.patients.length, 0);
+
+      const forbiddenPatient = await demoAgent.get(`/api/patients/${privPatientId}`);
+      assert.equal(forbiddenPatient.status, 404);
+
+      // Demo user cannot reset password, change password/email, or delete account
+      const forgotRes = await request(app).post('/api/auth/forgot-password').send({ email: demoEmail });
+      assert.equal(forgotRes.status, 403);
+      assert.equal(forgotRes.body.code, 'DEMO_ACCOUNT_RESTRICTED');
+
+      const rawResetToken = crypto.randomBytes(16).toString('hex');
+      await User.updateOne(
+        { _id: seededDemo._id },
+        {
+          passwordResetTokenHash: crypto.createHash('sha256').update(rawResetToken).digest('hex'),
+          passwordResetExpiry: new Date(Date.now() + 3600_000),
+        }
+      );
+      const resetRes = await request(app).post('/api/auth/reset-password').send({
+        token: rawResetToken,
+        email: demoEmail,
+        password: 'NewPassword123',
+        confirmPassword: 'NewPassword123',
+      });
+      assert.equal(resetRes.status, 403);
+      assert.equal(resetRes.body.code, 'DEMO_ACCOUNT_RESTRICTED');
+
+      const changePwRes = await demoAgent.post('/api/auth/change-password').send({ password: 'x' });
+      assert.equal(changePwRes.status, 403);
+      const changeEmailRes = await demoAgent.put('/api/auth/email').send({ email: 'other@optim.test' });
+      assert.equal(changeEmailRes.status, 403);
+      const delAccountRes = await demoAgent.delete('/api/auth/account');
+      assert.equal(delAccountRes.status, 403);
+
+      // Rate limiting kicks in after exceeding window threshold (2 prior calls + 18 more = 20 succeed; 21st returns 429)
+      for (let i = 0; i < 18; i += 1) {
+        const r = await request(app).post('/api/auth/demo-login');
+        assert.equal(r.status, 200);
+      }
+      const limitedRes = await request(app).post('/api/auth/demo-login');
+      assert.equal(limitedRes.status, 429);
+      assert.equal(limitedRes.body.code, 'RATE_LIMIT_EXCEEDED');
+    } finally {
+      env.demoUser.email = previousDemoEmail;
+      env.demoUser.password = previousDemoPassword;
+      resetRateLimiters();
+    }
   });
 });
 

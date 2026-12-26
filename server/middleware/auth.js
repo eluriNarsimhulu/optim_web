@@ -54,3 +54,18 @@ export const requireAuth = asyncHandler(async (req, res, next) => {
   next();
 });
 
+export function requireNonDemoUser(req, _res, next) {
+  const demoEmail = env.demoUser?.email;
+  const userEmail = String(req.user?.email || '').trim().toLowerCase();
+  if (demoEmail && userEmail && userEmail === demoEmail) {
+    return next(
+      new ApiError(
+        403,
+        'Account settings, credentials, and deletion are disabled for the shared demo account.',
+        'DEMO_ACCOUNT_RESTRICTED'
+      )
+    );
+  }
+  return next();
+}
+

@@ -24,10 +24,13 @@ export function SettingsPage() {
           </div>
           <div>
             <p className="text-xs font-medium text-slate-500">Verification Status</p>
-            <div className="mt-1">
+            <div className="mt-1 flex flex-wrap items-center gap-2">
               <Badge tone={user?.isEmailVerified ? 'healthy' : 'warning'}>
                 {user?.isEmailVerified ? 'Email Verified' : 'Pending Verification'}
               </Badge>
+              {user?.isDemo && (
+                <Badge tone="warning">Shared Demo Account (Read-only security)</Badge>
+              )}
             </div>
           </div>
           <div className="flex items-center gap-2.5 text-sm text-slate-700">
@@ -40,6 +43,23 @@ export function SettingsPage() {
           </div>
         </CardBody>
       </Card>
+
+      {user?.isDemo && (
+        <Card>
+          <CardBody className="flex items-start gap-3 rounded-2xl bg-amber-50/70">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+            <div className="text-xs leading-relaxed text-amber-900">
+              <p className="font-semibold">Shared Demo Account Security Restrictions</p>
+              <p className="mt-1">
+                You are signed into a shared demonstration workspace. Changing your email,
+                changing or resetting the account password, and deleting this account are
+                disabled on the server. Do not upload real patient data or personally
+                identifiable medical records here.
+              </p>
+            </div>
+          </CardBody>
+        </Card>
+      )}
 
       <Card>
         <CardHeader

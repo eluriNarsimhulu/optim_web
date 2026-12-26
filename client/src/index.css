@@ -80,9 +80,14 @@ main>* {
   transition: background-color 9999s;
 }
 
-/* Tinted message boxes keep dark text */
+/* Tinted message boxes and light buttons keep dark text */
 .auth-glass :is(.bg-rose-50, .bg-emerald-50, .bg-teal-50) :is(p, span, .text-slate-900, .text-slate-700, .text-slate-600) {
   color: #102a43;
+}
+
+.auth-glass button.bg-white,
+.auth-glass button.bg-white :is(span, .text-slate-700) {
+  color: #172b4d;
 }
 
 @media (prefers-reduced-motion: reduce) {

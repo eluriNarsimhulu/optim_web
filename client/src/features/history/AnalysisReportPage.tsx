@@ -153,7 +153,7 @@ export function AnalysisReportPage() {
                       onClick={() => setViewMode(m.id)}
                       className={`rounded-lg px-2.5 py-1 ${
                         viewMode === m.id
-                          ? 'bg-white text-blue-700 shadow-xs'
+                          ? 'bg-white text-blue-700 shadow-sm'
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >

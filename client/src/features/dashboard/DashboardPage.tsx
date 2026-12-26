@@ -132,8 +132,9 @@ export function DashboardPage() {
           </p>
         </div>
         <Button
+          variant="inverted"
           onClick={() => navigate('/analysis')}
-          className="shrink-0 bg-white text-blue-700 hover:bg-blue-50"
+          className="shrink-0"
           size="lg"
           icon={<ScanEye className="h-5 w-5" />}
         >
