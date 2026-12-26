@@ -57,6 +57,7 @@ export interface SavedAnalysis {
   patientId: Patient | string;
   originalImageUrl: string;
   segmentationOverlayUrl: string;
+  segmentationMaskUrl?: string;
   segmentationResult: {
     cdr: number | null;
     diagnosis: string;

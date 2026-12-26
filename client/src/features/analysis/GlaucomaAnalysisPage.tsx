@@ -20,7 +20,10 @@ import {
   runClassification,
   runSegmentation,
 } from '../../services/aiService';
-import { analysisService } from '../../services/analysisService';
+import {
+  analysisService,
+  VERCEL_SAFE_DIRECT_UPLOAD_THRESHOLD_BYTES,
+} from '../../services/analysisService';
 import type {
   AdvancedClassificationApiResponse,
   ClassificationApiResponse,
@@ -195,7 +198,20 @@ export function GlaucomaAnalysisPage() {
     setIsSaving(true);
     try {
       const formData = new FormData();
-      formData.append('image', selectedFile, selectedFile.name || 'fundus.jpg');
+      if (selectedFile.size > VERCEL_SAFE_DIRECT_UPLOAD_THRESHOLD_BYTES) {
+        const sig = await analysisService.getUploadSignature('original');
+        const uploadedOriginal = await analysisService.uploadDirectToCloudinary(
+          selectedFile,
+          sig
+        );
+        formData.append('uploadReceiptToken', sig.uploadReceiptToken);
+        formData.append(
+          'preuploadedOriginalAsset',
+          JSON.stringify(uploadedOriginal)
+        );
+      } else {
+        formData.append('image', selectedFile, selectedFile.name || 'fundus.jpg');
+      }
       formData.append('patientId', patientId);
       formData.append('notes', notes);
 

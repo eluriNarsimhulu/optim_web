@@ -5,6 +5,7 @@ import {
   formatClassificationLabel,
   formatStageLabel,
   normalizeProbabilityPct,
+  resolveMediaUrl,
 } from '../utils/formatters';
 import { AppLayout } from '../layouts/AppLayout';
 import { ToastProvider } from '../components/Toast';
@@ -65,7 +66,7 @@ describe('Optim Frontend', () => {
     expect(screen.getByText('EHR')).toBeInTheDocument();
     expect(screen.getByText('Analysis History')).toBeInTheDocument();
     expect(screen.getByText('Settings')).toBeInTheDocument();
-    expect(screen.getByText('Logout')).toBeInTheDocument();
+    expect(screen.getByText(/log\s?out/i)).toBeInTheDocument();
 
     expect(screen.queryByText(/vqa/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/visual chatbot/i)).not.toBeInTheDocument();
@@ -134,6 +135,19 @@ describe('Optim Frontend', () => {
     expect(screen.getByPlaceholderText('Dr. Sarah Nair')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /create account/i })).toBeInTheDocument();
     expect(screen.getAllByText(/continue with google/i).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('resolves authorized backend proxy image URLs and preserves external/legacy URLs', () => {
+    const tokenUrl = '/api/analyses/507f1f77bcf86cd799439011/images/original?token=abc.def.ghi';
+    expect(resolveMediaUrl(tokenUrl)).toMatch(
+      /^https?:\/\/.+\/api\/analyses\/507f1f77bcf86cd799439011\/images\/original\?token=abc\.def\.ghi$/
+    );
+    expect(resolveMediaUrl('https://res.cloudinary.com/demo/sample.png')).toBe(
+      'https://res.cloudinary.com/demo/sample.png'
+    );
+    expect(resolveMediaUrl('/uploads/originals/legacy.png')).toMatch(
+      /^https?:\/\/.+\/uploads\/originals\/legacy\.png$/
+    );
   });
 });
 

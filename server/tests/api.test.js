@@ -15,7 +15,12 @@ const { connectDB } = await import('../config/db.js');
 const { User } = await import('../models/User.js');
 const { Patient } = await import('../models/Patient.js');
 const { Analysis } = await import('../models/Analysis.js');
-const { deleteUploadedFile } = await import('../services/imageStorageService.js');
+const {
+  attachAuthorizedImageUrls,
+  deleteAnalysisStoredAssets,
+  setCloudinaryAssetFetcher,
+  setCloudinaryClient,
+} = await import('../services/imageStorageService.js');
 const { setGoogleTokenVerifier } = await import('../controllers/googleAuthController.js');
 
 let mongoServer;
@@ -67,18 +72,83 @@ before(async () => {
 });
 
 after(async () => {
+  setCloudinaryClient(null);
+  setCloudinaryAssetFetcher(null);
   await mongoose.disconnect();
   if (mongoServer) {
     await mongoServer.stop();
   }
 });
 
+let mockStoredAssets = new Map();
+let mockDestroyCalls = [];
+let mockForceUploadFailureForKind = null;
+
+function installMockCloudinary() {
+  mockStoredAssets = new Map();
+  mockDestroyCalls = [];
+  mockForceUploadFailureForKind = null;
+
+  setCloudinaryClient({
+    uploader: {
+      upload_stream(options, cb) {
+        const chunks = [];
+        return {
+          end(chunk) {
+            if (chunk) chunks.push(chunk);
+            const buffer = Buffer.concat(chunks);
+            const kind = String(options.public_id || '').split('_')[0];
+            if (mockForceUploadFailureForKind && kind === mockForceUploadFailureForKind) {
+              return cb(new Error(`Simulated upload failure for ${kind}`));
+            }
+            const fullPublicId = `${options.folder}/${options.public_id}`;
+            const record = {
+              public_id: fullPublicId,
+              asset_id: `asset_${options.public_id}`,
+              resource_type: options.resource_type || 'image',
+              type: options.type || 'authenticated',
+              format: options.format || 'png',
+              width: 1,
+              height: 1,
+              bytes: buffer.length,
+              version: 1,
+              buffer,
+            };
+            mockStoredAssets.set(fullPublicId, record);
+            return cb(null, record);
+          },
+        };
+      },
+      async destroy(publicId, options) {
+        mockDestroyCalls.push({ publicId, options });
+        mockStoredAssets.delete(publicId);
+        return { result: 'ok' };
+      },
+    },
+    utils: {
+      api_sign_request(params) {
+        return `sig_${params.public_id}_${params.timestamp}`;
+      },
+      private_download_url(publicId) {
+        return `https://api.cloudinary.com/v1_1/test/image/download?public_id=${encodeURIComponent(publicId)}`;
+      },
+    },
+  });
+
+  setCloudinaryAssetFetcher(async (asset) => {
+    const stored = mockStoredAssets.get(asset.publicId);
+    if (!stored) {
+      throw new Error(`Missing mock asset ${asset.publicId}`);
+    }
+    return {
+      buffer: stored.buffer,
+      contentType: stored.format === 'jpg' ? 'image/jpeg' : 'image/png',
+    };
+  });
+}
+
 beforeEach(async () => {
-  const analyses = await Analysis.find({}).lean();
-  for (const a of analyses) {
-    deleteUploadedFile(a.originalImageUrl);
-    deleteUploadedFile(a.segmentationOverlayUrl);
-  }
+  installMockCloudinary();
   await Promise.all([
     User.deleteMany({}),
     Patient.deleteMany({}),
@@ -235,7 +305,7 @@ describe('Optim Backend API', () => {
     assert.equal(deleteRes.status, 200);
   });
 
-  it('saves glaucoma analyses with file storage, updates dashboard stats, and filters history', async () => {
+  it('saves glaucoma analyses with authenticated Cloudinary storage, enforces image access auth, cleans up on delete/failure, and supports legacy URLs', async () => {
     const { agent: docA } = await createVerifiedDoctor('clinic@optim.test', 'Dr. Meera');
     const { agent: docB } = await createVerifiedDoctor('other@optim.test', 'Dr. Other');
 
@@ -276,21 +346,44 @@ describe('Optim Backend API', () => {
 
     assert.equal(saveRes.status, 201);
     const saved = saveRes.body.analysis;
-    assert.match(saved.originalImageUrl, /^\/uploads\/originals\//);
-    assert.match(saved.segmentationOverlayUrl, /^\/uploads\/overlays\//);
+    assert.match(saved.originalImageUrl, new RegExp(`^/api/analyses/${saved._id}/images/original\\?token=`));
+    assert.match(saved.segmentationOverlayUrl, new RegExp(`^/api/analyses/${saved._id}/images/overlay\\?token=`));
     assert.equal(saved.cdrValue, 0.72);
     assert.equal(saved.classificationResult.predictedClass, 'Glaucoma');
     assert.equal(saved.advancedClassificationResult.predictedClass, 'early_glucoma');
 
-    // Verify files exist on disk
-    const origPath = path.resolve(process.cwd(), saved.originalImageUrl.slice(1));
-    const overPath = path.resolve(process.cwd(), saved.segmentationOverlayUrl.slice(1));
-    assert.equal(fs.existsSync(origPath), true);
-    assert.equal(fs.existsSync(overPath), true);
+    // Verify Cloudinary metadata in MongoDB uses non-PII authenticated assets under optim/analyses/<id>
+    const storedDoc = await Analysis.findById(saved._id).lean();
+    assert.match(storedDoc.originalAsset.publicId, new RegExp(`^optim/analyses/${saved._id}/original_`));
+    assert.match(storedDoc.segmentationOverlayAsset.publicId, new RegExp(`^optim/analyses/${saved._id}/overlay_`));
+    assert.equal(storedDoc.originalAsset.deliveryType, 'authenticated');
+    assert.equal(storedDoc.segmentationOverlayAsset.deliveryType, 'authenticated');
+    assert.equal(storedDoc.originalAsset.publicId.includes('Ananya'), false);
+    assert.equal(mockStoredAssets.has(storedDoc.originalAsset.publicId), true);
+    assert.equal(mockStoredAssets.has(storedDoc.segmentationOverlayAsset.publicId), true);
 
-    // Doctor B cannot access Doctor A's analysis
+    // Authorized image proxy returns image bytes with private, no-store caching
+    const imgRes = await request(app).get(saved.originalImageUrl);
+    assert.equal(imgRes.status, 200);
+    assert.match(imgRes.headers['cache-control'], /private, no-store/);
+    assert.equal(Buffer.isBuffer(imgRes.body), true);
+
+    const overlayRes = await request(app).get(saved.segmentationOverlayUrl);
+    assert.equal(overlayRes.status, 200);
+
+    // Unauthenticated request without token is rejected
+    const noTokenRes = await request(app).get(`/api/analyses/${saved._id}/images/original`);
+    assert.equal(noTokenRes.status, 401);
+
+    // Tampered token is rejected
+    const badTokenRes = await request(app).get(`/api/analyses/${saved._id}/images/original?token=invalid.jwt.token`);
+    assert.equal(badTokenRes.status, 401);
+
+    // Doctor B cannot access Doctor A's analysis or session-authenticated image
     const otherGet = await docB.get(`/api/analyses/${saved._id}`);
     assert.equal(otherGet.status, 404);
+    const otherImg = await docB.get(`/api/analyses/${saved._id}/images/original`);
+    assert.equal(otherImg.status, 404);
 
     // Dashboard stats reflect saved data
     const statsRes = await docA.get('/api/dashboard/stats');
@@ -309,6 +402,61 @@ describe('Optim Backend API', () => {
     const ehrRes = await docA.get(`/api/patients/${patientId}/analyses`);
     assert.equal(ehrRes.status, 200);
     assert.equal(ehrRes.body.analyses.length, 1);
+
+    // Partial failure cleans up already-uploaded original asset from Cloudinary
+    mockForceUploadFailureForKind = 'overlay';
+    const partialFailRes = await docA
+      .post('/api/analyses')
+      .field('patientId', patientId)
+      .field('segmentationOverlayBase64', TINY_PNG_BASE64)
+      .attach('image', TINY_PNG_BUFFER, 'fundus.png');
+    assert.equal(partialFailRes.status, 502);
+    assert.equal(mockDestroyCalls.length, 1);
+    mockForceUploadFailureForKind = null;
+
+    // Signed direct upload flow works cleanly
+    const sigRes = await docA.post('/api/analyses/upload-signature').send({ kind: 'original' });
+    assert.equal(sigRes.status, 200);
+    assert.ok(sigRes.body.uploadReceiptToken);
+    assert.ok(sigRes.body.fullPublicId);
+    const directRes = await docA
+      .post('/api/analyses')
+      .send({
+        patientId,
+        uploadReceiptToken: sigRes.body.uploadReceiptToken,
+        preuploadedOriginalAsset: {
+          publicId: sigRes.body.fullPublicId,
+          assetId: 'direct_asset_1',
+          resourceType: 'image',
+          format: 'png',
+          bytes: TINY_PNG_BUFFER.length,
+        },
+        cdrValue: 0.45,
+      });
+    assert.equal(directRes.status, 201);
+
+    // Legacy local /uploads/... records stay intact in attachAuthorizedImageUrls
+    const legacy = attachAuthorizedImageUrls(
+      {
+        _id: '507f1f77bcf86cd799439011',
+        originalImageUrl: '/uploads/originals/legacy.png',
+        segmentationOverlayUrl: '/uploads/overlays/legacy_ov.png',
+      },
+      'doc-legacy'
+    );
+    assert.equal(legacy.originalImageUrl, '/uploads/originals/legacy.png');
+    assert.equal(legacy.segmentationOverlayUrl, '/uploads/overlays/legacy_ov.png');
+
+    // Deleting an analysis deletes its Cloudinary assets
+    const destroyBefore = mockDestroyCalls.length;
+    const delRes = await docA.delete(`/api/analyses/${saved._id}`);
+    assert.equal(delRes.status, 200);
+    assert.equal(mockDestroyCalls.length - destroyBefore, 2);
+    assert.equal(mockStoredAssets.has(storedDoc.originalAsset.publicId), false);
+    assert.equal(mockStoredAssets.has(storedDoc.segmentationOverlayAsset.publicId), false);
+
+    // Helper sanity check for deleteAnalysisStoredAssets
+    await deleteAnalysisStoredAssets(null);
   });
 
   it('handles Google Sign-In signup, repeat login, account linking, invalid tokens, and logout', async () => {

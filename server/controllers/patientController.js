@@ -2,7 +2,7 @@ import { Patient } from '../models/Patient.js';
 import { Analysis } from '../models/Analysis.js';
 import { generateNextPatientCode } from '../models/Counter.js';
 import { ApiError, asyncHandler } from '../middleware/errorHandler.js';
-import { deleteUploadedFile } from '../services/imageStorageService.js';
+import { deleteAnalysisStoredAssets } from '../services/imageStorageService.js';
 
 function parseContactInfo(body) {
   if (body.contactInformation && typeof body.contactInformation === 'object') {
@@ -185,8 +185,7 @@ export const deletePatient = asyncHandler(async (req, res) => {
   });
 
   for (const analysis of analyses) {
-    deleteUploadedFile(analysis.originalImageUrl);
-    deleteUploadedFile(analysis.segmentationOverlayUrl);
+    await deleteAnalysisStoredAssets(analysis);
   }
 
   await Analysis.deleteMany({ doctorId: req.user._id, patientId: patient._id });

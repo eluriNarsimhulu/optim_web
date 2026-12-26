@@ -1,6 +1,7 @@
 import { Analysis } from '../models/Analysis.js';
 import { Patient } from '../models/Patient.js';
 import { asyncHandler } from '../middleware/errorHandler.js';
+import { attachAuthorizedImageUrls } from '../services/imageStorageService.js';
 
 export const getDashboardStats = asyncHandler(async (req, res) => {
   const doctorId = req.user._id;
@@ -61,7 +62,7 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
       glaucomaCases,
       healthyCases,
     },
-    recentAnalyses,
+    recentAnalyses: recentAnalyses.map((a) => attachAuthorizedImageUrls(a, doctorId)),
     recentPatients,
     cdrTrend,
   });
